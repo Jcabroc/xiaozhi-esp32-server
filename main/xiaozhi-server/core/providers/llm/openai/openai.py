@@ -1,5 +1,6 @@
 import httpx
 import openai
+import os
 from openai.types import CompletionUsage
 from config.logger import setup_logging
 from core.utils.util import check_model_key
@@ -23,6 +24,13 @@ class LLMProvider(LLMProviderBase):
     def __init__(self, config):
         self.model_name = config.get("model_name")
         self.api_key = config.get("api_key")
+        if isinstance(self.api_key, str) and self.api_key.startswith("env:"):
+            variable_name = self.api_key.removeprefix("env:").strip()
+            self.api_key = os.getenv(variable_name)
+            if not self.api_key:
+                raise ValueError(
+                    f"Falta la variable de entorno requerida: {variable_name}"
+                )
         if "base_url" in config:
             self.base_url = config.get("base_url")
         else:
