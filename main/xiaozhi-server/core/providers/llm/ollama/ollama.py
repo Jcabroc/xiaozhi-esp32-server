@@ -22,7 +22,9 @@ class LLMProvider(LLMProviderBase):
         )
 
         # 检查是否是qwen3模型
-        self.is_qwen3 = self.model_name and self.model_name.lower().startswith("qwen3")
+        # Older Qwen 3 tags use the textual /no_think switch. Qwen 3.5 uses
+        # Ollama's native `think: false`; combining both can yield empty output.
+        self.is_qwen3 = self.model_name and self.model_name.lower().startswith("qwen3:")
 
     def response(self, session_id, dialogue, **kwargs):
         # 如果是qwen3模型，在用户最后一条消息中添加/no_think指令
@@ -44,7 +46,16 @@ class LLMProvider(LLMProviderBase):
             dialogue = dialogue_copy
 
         responses = self.client.chat.completions.create(
-            model=self.model_name, messages=dialogue, stream=True
+            model=self.model_name,
+            messages=dialogue,
+            stream=True,
+            max_tokens=120,
+            reasoning_effort="none",
+            extra_body={
+                "think": False,
+                "keep_alive": "30m",
+                "options": {"num_ctx": 2048},
+            },
         )
         is_active = True
         # 用于处理跨chunk的标签
@@ -115,6 +126,13 @@ class LLMProvider(LLMProviderBase):
             messages=dialogue,
             stream=True,
             tools=functions,
+            max_tokens=120,
+            reasoning_effort="none",
+            extra_body={
+                "think": False,
+                "keep_alive": "30m",
+                "options": {"num_ctx": 2048},
+            },
         )
 
         is_active = True
